@@ -1,6 +1,18 @@
 # 台語語料收集管線 — 專案狀態
 
-更新：2026-12-18
+更新：2026-12-18 23:58（第一次煙囪測試進行中）
+
+## 🔄 當前狀態（新 session 接手必讀）
+- 測試影片：民視台灣學堂「台語十件事」24:19（720p，inbox/ 內，無官方字幕檔、有畫面內嵌字幕）
+- 已完成：音訊 16k（media/ftv_taiyu10/audio.wav）、VAD 切句 54 段（segments/ftv_taiyu10/）、model.bin 下載完成（models/zhtw/ 3.6GB）
+- 草稿 ASR：**正在背景跑 proc_407758165223**；若新 session 開始時沒有 drafts/ftv_taiyu10/draft.json，代表原 session 結束時被砍掉，重跑：
+  `cd workspace/Taiwan-Tongues-ASR-CE && venv/bin/python pipeline/draft_asr.py ftv_taiyu10`（CPU 25–40 分，draft.json 完成時才寫入，中途沒有斷點）
+- OCR 內嵌字幕：**使用者還沒裝 tesseract**。裝好後跑：
+  `venv/bin/python pipeline/ocr_subs.py ftv_taiyu10`（每秒 1 張約 1450 張，CPU 5–15 分；會產出 media/ftv_taiyu10/ocr.srt，校正頁自動帶入）
+  → ocr_subs.py 抽畫面來源是 media/ftv_taiyu10/video.mp4（已建符號連結指向 inbox 原片 720p）
+- 校正頁啟動：`venv/bin/python pipeline/correct_app.py ftv_taiyu10 5001` → http://127.0.0.1:5001
+- 一條龍（inbox 丟新檔）：`venv/bin/python pipeline/run.py <檔名>`
+- inbox 放檔路徑（Windows）：\\wsl.localhost\Ubuntu-26.04\home\oa312\workspace\Taiwan-Tongues-ASR-CE\inbox
 
 ## 定位
 用 Taiwan-Tongues ASR CE（fork）的模型＋訓練腳本，建立「台語影片 → 草稿逐字稿 → 人工校正 → train.tsv」的語料收集迴圈，長期目標：累積真實台語口語語料，微調自己的台語 ASR（基底 whisper-large-v3，不是官方的 v2）。
