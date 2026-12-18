@@ -87,7 +87,7 @@ def main() -> None:
             mp4 = media / "video.mp4"
             if not mp4.exists():
                 run(["ffmpeg", "-loglevel", "error", "-y", "-i", src,
-                     "-vf", "scale=-2:480", "-c:v", "libx264", "-preset", "fast",
+                     "-vf", "scale=-2:720", "-c:v", "libx264", "-preset", "fast",
                      "-an", mp4])
             run([ROOT / "venv/bin/python", PIPE / "ocr_subs.py", name])
         else:
