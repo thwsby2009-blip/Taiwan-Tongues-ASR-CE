@@ -32,3 +32,12 @@ api/.env
 
 *.pid
 api/auth.db
+# taigi corpus pipeline
+media/
+segments/
+drafts/
+*.wav
+*.mp4
+*.webm
+*.m4a
+*.opus
