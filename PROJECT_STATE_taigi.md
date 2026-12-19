@@ -1,16 +1,23 @@
 # 台語語料收集管線 — 專案狀態
 
-更新：2026-12-18 23:58（第一次煙囪測試進行中）
+更新：2026-12-19 03:40（**6GB 已生效**：用戶執行 wsl --shutdown 後 Mem 5.8Gi/Swap 4Gi，實測確認；過程中清掉了 02:36 那條 proc_69ef0cbea982，draft.json 仍未落地。已重跑為 **proc_724c27f816e1**（03:38 起，同序列指令），這次 6GB＋4G swap 環境下跑。看守 cron `3dfe0575f224` 運作中，起跑/接力/完成/斷鏈/全滅都會發 Telegram。cronjob_manage 陷阱：create 帶 no_agent 參數會整組靜默丟棄 → 先 create（prompt+schedule）再 update 補 script/no_agent，deliver 不通就直接改 jobs.json）
 
 ## 🔄 當前狀態（新 session 接手必讀）
 - 測試影片：民視台灣學堂「台語十件事」24:19（720p，inbox/ 內，無官方字幕檔、有畫面內嵌字幕）
 - 已完成：音訊 16k（media/ftv_taiyu10/audio.wav）、VAD 切句 54 段（segments/ftv_taiyu10/）、model.bin 下載完成（models/zhtw/ 3.6GB）
-- 草稿 ASR：**正在背景跑 proc_407758165223**；若新 session 開始時沒有 drafts/ftv_taiyu10/draft.json，代表原 session 結束時被砍掉，重跑：
-  `cd workspace/Taiwan-Tongues-ASR-CE && venv/bin/python pipeline/draft_asr.py ftv_taiyu10`（CPU 25–40 分，draft.json 完成時才寫入，中途沒有斷點）
-- OCR 內嵌字幕：**使用者還沒裝 tesseract**。裝好後跑：
-  `venv/bin/python pipeline/ocr_subs.py ftv_taiyu10`（每秒 1 張約 1450 張，CPU 5–15 分；會產出 media/ftv_taiyu10/ocr.srt，校正頁自動帶入）
+- 草稿 ASR＋OCR：**✅ 皆完成**（proc_724c27f816e1 序列鏈全跑完：ASR 54 段耗 81.1 分（0.29x 即時，比早期估 25–40 分慢一倍以上）、OCR 1459 張畫面→159 條字幕；draft.json 04:57、ocr.srt 05:11 落地）
+- 校正頁：**已啟動**（proc_78461e8d2e0c，port 5003）；`correct_app.py` 綁定已從 127.0.0.1 改 **0.0.0.0**（05:03，Windows 端才連得到；改檔前備份 correct_app.py.bak-20261219-0503）；Windows 瀏覽器開 **http://localhost:5003**（三路實測 HTTP 200：WSL 127.0.0.1／Win localhost／Win 172.26.216.55）
+- 校正路線定案（2026-12-19 05:5x）：ChatGPT 只回「人工校正表」（I 欄全空未校）；OCR/Muse 抓字幕皆死路（Muse 確認抓不全）。**主力＝Gemini 聽寫**：`pipeline/gemini_transcribe.py`（新增，key=~/.ssh/tai-gemini.key，model gemini-3.7-flash，逐段落地可續跑）→ drafts/ftv_taiyu10/gemini_transcript.json；執行中 proc_d76c48f72ada（54 段約 1 小時，樣本品質佳：咱/遮爾/會當/佮 正宗口語）。完成後比對 ASR 草稿標低信心段 → 回填 ChatGPT 整合表 I 欄 → train.tsv
+- **Gemini 聽寫 54/54 完成**（2026-12-19 07:0x）：三模型接力燒額度 — 3.7-flash×15（07:00 前額度盡 429）、3.6-flash×18、3.1-flash-lite×17+；`drafts/ftv_taiyu10/gemini_transcript.json` 全落地，QC 零問題（pipeline/qc_check.py 過：字數/時長合理、無拒答）。**train.tsv v0 已出**：corpus_out/ftv_taiyu10/train.tsv（54 段，格式同 sample_corpus）；模型來源記錄 drafts/ftv_taiyu10/model_map.json。lit​e 那 21 段額度重置後可重跑升級（--model 換回 flash 會自動只補該段？否：腳本跳過 ok 段，升級需先清 model_map 對應段）
+- 待辦：①lite 段升級重聽 ②人工/母語者抽聽驗收 ③下一支影片（建議 10–20 分片，長度與額度桶更合拍）
+- **事故＋修復（10:0x）**：校正頁「匯出」按鈕曾把 train.tsv 用 OCR 亂碼蓋掉（rows() 會把 ocr.srt 自動塞 ref；舊匯出邏輯 ref 優先）。已修 correct_app.py：匯出優先序＝人工 ref（ref_source≠"srt"）＞ gemini 聽寫 ＞ ASR 草稿，OCR 自動 ref 一律不採；新進程 proc_25b6b8a423e8，/export 實測「gemini 54 段」且 26–31 好文。拉丁雜訊段 21/30 已用 reset_segments.py＋lite 重聽洗淨；[2]thang/[18]hoo3 為台羅夾註可保留。pipeline 新增工具：qc_check.py／scan_latin.py／reset_segments.py／export_gemini_tsv.py
+- 隔離檔：corpus_out/ftv_taiyu10/train.tsv.ocr-junk-20261219（OCR 亂碼誤匯出，勿用）
+- 用戶手動轉寫 `exports/gemini.docx`（Gemini App 整理版，四段結構＋台羅標註）＝**章節地圖/術語表**，非 verbatim；已抓到 ASR 大誤聽：來賓段「自學共學」被 ASR 聽成「強化與阻絕/組合」（seg 26–31）。對照流程：gemini_transcript.json（verbatim 主體）× gemini.docx（地圖/術語）→ 回填整合表 → train.tsv
+- 看守：cron `3dfe0575f224`（taigi_watch.sh，*/10，deliver=all→Telegram，靜默＝正常，起跑/接力/完成/斷鏈/全滅都會出聲）
+- 看守：cron `baa7f4d4d7a6`（gemini_watch.sh，*/10，deliver=all→Telegram；Gemini 聽寫完成 54/54 或 mtime 停滯 >20 分才出聲，停滯通知含續跑指令；腳本兩份同步 workspace/scripts/＋~/.hermes/scripts/）
+- OCR 內嵌字幕：tesseract + chi_tra 已裝（2026-12-19）。產出 media/ftv_taiyu10/ocr.srt，校正頁自動帶入
   → ocr_subs.py 抽畫面來源是 media/ftv_taiyu10/video.mp4（已建符號連結指向 inbox 原片 720p）
-- 校正頁啟動：`venv/bin/python pipeline/correct_app.py ftv_taiyu10 5001` → http://127.0.0.1:5001
+- 校正頁啟動：`venv/bin/python pipeline/correct_app.py ftv_taiyu10 5003` → http://127.0.0.1:5003（**勿用 5001/5002，那是 ERP 專用**；port 是參數、腳本沒寫死）
 - 一條龍（inbox 丟新檔）：`venv/bin/python pipeline/run.py <檔名>`
 - inbox 放檔路徑（Windows）：\\wsl.localhost\Ubuntu-26.04\home\oa312\workspace\Taiwan-Tongues-ASR-CE\inbox
 
@@ -59,3 +66,4 @@
 ## 教訓記錄
 - huggingface_hub 2.x CLI 改名 hf，huggingface-cli 不存在
 - faster-whisper VAD 回傳樣本索引（15kHz 樣本，非秒），換算要除 SR
+- cronjob_manage：create 同時帶 no_agent 會「整組參數靜默丟棄」（連 schedule 都算沒傳）→ 先 create(prompt+schedule)、update 補 script、update 補 no_agent；deliver 進不去就直接改 ~/.hermes/cron/jobs.json（Python + os.replace 原子寫），gateway 會即時載入
