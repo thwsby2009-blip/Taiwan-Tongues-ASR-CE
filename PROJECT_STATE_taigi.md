@@ -12,6 +12,7 @@
 - 待辦：①lite 段升級重聽 ②人工/母語者抽聽驗收 ③下一支影片（建議 10–20 分片，長度與額度桶更合拍）
 - **事故＋修復（10:0x）**：校正頁「匯出」按鈕曾把 train.tsv 用 OCR 亂碼蓋掉（rows() 會把 ocr.srt 自動塞 ref；舊匯出邏輯 ref 優先）。已修 correct_app.py：匯出優先序＝人工 ref（ref_source≠"srt"）＞ gemini 聽寫 ＞ ASR 草稿，OCR 自動 ref 一律不採；新進程 proc_25b6b8a423e8，/export 實測「gemini 54 段」且 26–31 好文。拉丁雜訊段 21/30 已用 reset_segments.py＋lite 重聽洗淨；[2]thang/[18]hoo3 為台羅夾註可保留。pipeline 新增工具：qc_check.py／scan_latin.py／reset_segments.py／export_gemini_tsv.py
 - 隔離檔：corpus_out/ftv_taiyu10/train.tsv.ocr-junk-20261219（OCR 亂碼誤匯出，勿用）
+- **GitHub（2026-12-19 10:2x）**：origin 已改 SSH（git@github.com:thwsby2009-blip/Taiwan-Tongues-ASR-CE.git，HTTPS 無憑證；SSH 測試＝Hi thwsby2009-blip）。已推 2 commits（3dfdcc8 匯出修復＋.gitignore 排除 corpus_out/exports/inbox＝版權內容不進公開 repo；5081fa1 Gemini 聽寫線＋QC 工具組），遠端驗證＝5081fa1。逐字稿資料（corpus_out/train.tsv、exports/）僅存本地，private 備份待建
 - 用戶手動轉寫 `exports/gemini.docx`（Gemini App 整理版，四段結構＋台羅標註）＝**章節地圖/術語表**，非 verbatim；已抓到 ASR 大誤聽：來賓段「自學共學」被 ASR 聽成「強化與阻絕/組合」（seg 26–31）。對照流程：gemini_transcript.json（verbatim 主體）× gemini.docx（地圖/術語）→ 回填整合表 → train.tsv
 - 看守：cron `3dfe0575f224`（taigi_watch.sh，*/10，deliver=all→Telegram，靜默＝正常，起跑/接力/完成/斷鏈/全滅都會出聲）
 - 看守：cron `baa7f4d4d7a6`（gemini_watch.sh，*/10，deliver=all→Telegram；Gemini 聽寫完成 54/54 或 mtime 停滯 >20 分才出聲，停滯通知含續跑指令；腳本兩份同步 workspace/scripts/＋~/.hermes/scripts/）
