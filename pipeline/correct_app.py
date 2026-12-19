@@ -118,18 +118,35 @@ def export():
     data = rows()
     out_dir = ROOT / "corpus_out" / NAME
     out_dir.mkdir(parents=True, exist_ok=True)
-    kept = [r for r in data if not r["skip"] and (r.get("ref") or r["draft"]).strip()]
+    # 來源優先序：人工校正 ref > gemini 聽寫 > ASR 草稿（避免 OCR 亂碼蓋掉 gemini 成品）
+    gem = {}
+    gem_path = ROOT / "drafts" / NAME / "gemini_transcript.json"
+    if gem_path.exists():
+        try:
+            g = json.load(open(gem_path, encoding="utf-8"))
+            gem = {k: v.get("text", "") for k, v in g.items() if v.get("ok")}
+        except Exception:
+            gem = {}
+    kept = []
+    for r in data:
+        if r["skip"]:
+            continue
+        # 人工 ref（非 srt 自動帶入）> gemini 聽寫 > ASR 草稿；OCR 自動 ref 一律不採
+        human_ref = r.get("ref") if (r.get("ref") and r.get("ref_source") != "srt") else None
+        text = (human_ref or gem.get(str(r["id"]), "") or r["draft"]).strip()
+        if text:
+            kept.append((r, text))
     with open(out_dir / "train.tsv", "w", encoding="utf-8") as f:
         f.write("path\tsentence\n")
-        for r in kept:
-            text = (r.get("ref") or r["draft"]).strip()
+        for r, text in kept:
             f.write(f"segments/{NAME}/{r['file']}\t{text}\n")
-    n_ref = sum(1 for r in kept if r.get("ref"))
-    return f"匯出 {len(kept)}/{len(data)} 段（其中 {n_ref} 段有人工/字幕校正）→ {out_dir/'train.tsv'}"
+    n_ref = sum(1 for r, t in kept if r.get("ref") and r.get("ref_source") != "srt")
+    n_gem = sum(1 for r, t in kept if not (r.get("ref") and r.get("ref_source") != "srt") and gem.get(str(r["id"]), ""))
+    return f"匯出 {len(kept)}/{len(data)} 段（人工 {n_ref}＋gemini {n_gem}＋ASR草稿 {len(kept)-n_ref-n_gem}）→ {out_dir/'train.tsv'}"
 
 
 if __name__ == "__main__":
     if not DRAFT.exists():
         sys.exit(f"找不到 {DRAFT}，先跑 pipeline/draft_asr.py {NAME}")
     print(f"校正頁：http://127.0.0.1:{PORT}  （Ctrl+C 結束）")
-    app.run(host="127.0.0.1", port=PORT, debug=False)
+    app.run(host="0.0.0.0", port=PORT, debug=False)

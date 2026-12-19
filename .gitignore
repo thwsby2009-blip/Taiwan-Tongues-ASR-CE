@@ -41,3 +41,10 @@ drafts/
 *.webm
 *.m4a
 *.opus
+
+# 語料與版權內容：不進公開 repo（逐字稿另存 private 備份）
+corpus_out/
+exports/
+inbox/
+venv/
+*.bak-*
